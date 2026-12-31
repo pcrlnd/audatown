@@ -50,6 +50,9 @@ using Project = trackedit::ITrackeditProjectPtr;
 namespace rc = muse::rcommand;
 using Command = rc::Command;
 constexpr auto null = QJsonValue::Null;
+constexpr uint64_t hostFeatures = AC_CAP_SERVICES | AC_CAP_COMMANDS | AC_CAP_CLOCK | AC_CAP_OUTPUT | AC_CAP_EVENTS;
+constexpr int eventCapacity = 256;
+constexpr int pageLimit = 100;
 const char* const names[] = {"stopped", "playing", "paused", "recording", "unknown"};
 QString number(uint64_t n) {
     return QString::number(static_cast<qulonglong>(n));
@@ -381,7 +384,7 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
         AcHost01 h{sizeof(AcHost01),
                    AC_ABI_MAJOR,
                    AC_ABI_MINOR,
-                   AC_CAP_SERVICES | AC_CAP_COMMANDS | AC_CAP_CLOCK | AC_CAP_OUTPUT | AC_CAP_EVENTS,
+                   hostFeatures,
                    sid,
                    bus.get(),
                    Bus::post,
@@ -392,7 +395,8 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
             startup::Session::endOpen();
             return false;
         }
-        const auto code = open(&h, &bridge);
+        const auto valid = ac_validate_open_01(&h, &bridge);
+        const auto code = valid == AC_OK ? open(&h, &bridge) : valid;
         if (direct)
             startup::Session::endOpen();
         if (code != AC_OK) {
@@ -468,7 +472,7 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
                 {"endNs", stamp(std::max<int64_t>(0, ns(r.end.raw())))}};
     }
     void event(const QString& kind, Val op = null) {
-        if (events.size() == 256)
+        if (events.size() == eventCapacity)
             events.pop_front();
         events.push_back({{"id", number(++eventSeq)},
                           {"type", kind},
@@ -578,6 +582,32 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
                 {"streamId", opt(clock.stream.load())},
                 {"relatedOperationId", null}};
     }
+    // Discovery is session-scoped, including before opening the first project.
+    // Report authorization separately from implementation and runtime state.
+    Obj capabilities() const {
+        Arr methods, allowed;
+        const auto add = [&](const char* name, int minAccess, bool needsProject = true) {
+            methods.append(QString::fromLatin1(name));
+            if (access >= minAccess && (!needsProject || pid))
+                allowed.append(QString::fromLatin1(name));
+        };
+        for (auto name : {"session.get", "bridge.info", "bridge.capabilities"})
+            add(name, 0, false);
+        for (auto name : {"tracks.list", "clips.list", "effects.list", "commands.list", "commands.describe",
+                          "commands.state", "events.list", "operation.get", "transport.get", "loop.get"})
+            add(name, 0);
+        for (auto name : {"transport.seek", "transport.pause", "transport.resume", "transport.stop",
+                          "selection.set", "track.select", "loop.set", "loop.clear"})
+            add(name, 1);
+        add("clip.rename", 2);
+        const Obj services{{"core", 1}, {"clock", 1}};
+        return ok({{"version", 1}, {"abi", "0.1"}, {"features", number(hostFeatures)},
+                   {"editorVersion", QCoreApplication::applicationVersion()},
+                   {"sessionId", number(sid)}, {"projectId", opt(pid)}, {"services", services},
+                   {"methods", methods}, {"allowed", allowed},
+                   {"limits", Obj{{"jsonBytes", int(AC_MAX_JSON)}, {"pageItems", pageLimit},
+                                  {"events", eventCapacity}, {"clockSlots", int(AC_CLOCK_SLOTS)}}}});
+    }
     Obj session(const Project& p) const {
         Arr grants;
         if (access >= 0)
@@ -642,7 +672,7 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
         if (!fields(a, required, {"limit", "cursor"}))
             return bad();
         const int limit = a.contains("limit") ? a["limit"].toInt(-1) : 50;
-        if (limit < 1 || limit > 100)
+        if (limit < 1 || limit > pageLimit)
             return bad();
         const QByteArray context = number(sid).toLatin1() + '|' + number(pid).toLatin1() + '|' +
                                    number(revision).toLatin1() + '|' + m.toUtf8() + '|' +
@@ -1019,12 +1049,14 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
         }
         if (a["sessionId"].toString() != number(sid))
             return fail("STALE_SESSION", "La sesión ha cambiado.");
+        if (m == "bridge.capabilities")
+            return fields(a, {"sessionId"}) ? capabilities() : bad();
         if (m == "bridge.info") {
             if (!fields(a, {"sessionId"}))
                 return bad();
             auto& c = bus->clock;
             return ok({{"abi", "0.1"},
-                       {"build", "v4.0.0-dev.1+AudioControl.1"},
+                       {"build", QCoreApplication::applicationVersion() + QStringLiteral("+AudioControl.1")},
                        {"revision", number(revision)},
                        {"projectId", opt(pid)},
                        {"projectRateHz", projectRate},

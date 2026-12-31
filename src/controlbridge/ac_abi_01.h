@@ -1,6 +1,7 @@
-/* AudioControl 0.1 | ABI implementada y probada en Windows x64.
- * C11 / C++17. Windows x64, little endian, proceso de 64 bits.
- * No incluye objetos Qt, STL o dependencias de Audatown. Ver INTEGRACION.md.
+/* AudioControl 0.1. Windows x64 little-endian, C11 or C++17.
+ * No host objects cross this boundary. The 0.1 prefix and layout are frozen.
+ * New optional services use bridge.capabilities over post/read_next. Ignore
+ * unknown capability bits. Incompatible layouts require a new entry point.
  */
 #ifndef AUDIOCONTROL_AC_ABI_01_H
 #define AUDIOCONTROL_AC_ABI_01_H
@@ -41,7 +42,7 @@ typedef int32_t AcCode;
 #define AC_BUSY (-6)
 #define AC_FAILURE (-7)
 
-/* Familias soportadas por el host. La autorización se resuelve por operación. */
+/* Service families only. The host checks authorization on every operation. */
 #define AC_CAP_COMMANDS UINT64_C(1)
 #define AC_CAP_SERVICES UINT64_C(2)
 #define AC_CAP_EVENTS UINT64_C(4)
@@ -111,7 +112,10 @@ typedef struct AcMap01 {
     AcClock01 slots[AC_CLOCK_SLOTS];
 } AcMap01;
 
-/* Todas las funciones de tabla se llaman fuera del callback de audio. */
+/* Call only outside the audio callback. Buffers belong to the caller.
+ * post copies UTF-8 bytes before returning. read_next returns the submitted
+ * ID and leaves a response queued on AC_BUFFER_SMALL. On shutdown call
+ * quiesce until AC_OK before release. Never unload an active module. */
 typedef struct AcHost01 {
     uint32_t size;
     uint16_t major;
@@ -136,6 +140,24 @@ typedef struct AcBridge01 {
 typedef AcCode(AC_CALL* AcOpen01)(const AcHost01* host, AcBridge01* out);
 AC_API AcCode AC_CALL ac_bridge_open_0(const AcHost01* host, AcBridge01* out);
 
+/* Only the declared prefixes are accessed. Additional tail bytes are
+ * caller-owned. Never infer a permission from the size or a feature bit. */
+static inline AcCode ac_validate_open_01(const AcHost01* h, const AcBridge01* out)
+{
+    if (!h || !out || h->size < sizeof(AcHost01) || out->size < sizeof(AcBridge01))
+        return AC_INVALID;
+    if (h->major != AC_ABI_MAJOR || h->minor != AC_ABI_MINOR ||
+        out->major != AC_ABI_MAJOR || out->minor != AC_ABI_MINOR)
+        return AC_VERSION;
+    if (!h->host || !h->session_id || !h->post || !h->read_next ||
+        ((h->capabilities & AC_CAP_CLOCK) && !h->clock_next))
+        return AC_INVALID;
+    if (!(h->capabilities & AC_CAP_SERVICES) ||
+        ((h->capabilities & AC_CAP_OUTPUT) && !(h->capabilities & AC_CAP_CLOCK)))
+        return AC_UNSUPPORTED;
+    return AC_OK;
+}
+
 AC_CHECK(sizeof(void*) == 8);
 AC_CHECK(sizeof(double) == 8);
 AC_CHECK(sizeof(AcClock01) == 144);
@@ -154,6 +176,10 @@ AC_CHECK(offsetof(AcMap01, slots) == 64);
 #endif
 AC_CHECK(sizeof(AcHost01) == 56);
 AC_CHECK(offsetof(AcHost01, post) == 32);
+AC_CHECK(offsetof(AcHost01, capabilities) == 8);
+AC_CHECK(offsetof(AcHost01, read_next) == 40);
+AC_CHECK(offsetof(AcHost01, clock_next) == 48);
+AC_CHECK(offsetof(AcBridge01, quiesce) == 16);
 AC_CHECK(sizeof(AcBridge01) == 32);
 AC_CHECK(offsetof(AcBridge01, release) == 24);
 #if defined(__cplusplus)
