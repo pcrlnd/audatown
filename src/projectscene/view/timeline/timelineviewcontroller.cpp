@@ -68,3 +68,20 @@ void TimelineViewController::centerViewOnPlayhead(bool onlyIfPlayheadNotVisible)
 {
     m_context->centerViewOnPlayhead(onlyIfPlayheadNotVisible);
 }
+
+int TimelineViewController::trackAreaHeight() const
+{
+    return m_context->trackAreaHeight();
+}
+
+VisibleTimeRange TimelineViewController::visibleTimeRange() const
+{
+    const double start = m_context->frameStartTime();
+    return { start, m_context->frameEndTime() - start, m_context->pinnedPlayHeadEnabled(),
+             m_context->updateDisplayWhilePlayingEnabled() };
+}
+
+bool TimelineViewController::setVisibleTimeRange(double start, double span)
+{
+    return m_context->setVisibleTimeRange(start, span);
+}

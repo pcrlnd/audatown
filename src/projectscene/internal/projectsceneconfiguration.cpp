@@ -222,6 +222,10 @@ const std::vector<ClipColorInfo>& ProjectSceneConfiguration::clipColorInfos() co
 
 muse::Color ProjectSceneConfiguration::clipColor(trackedit::ClipColorIndex index) const
 {
+    // Values 1..9 keep using the normal theme palette.
+    if ((index & 0xff000000) == 0x01000000) {
+        return muse::Color::fromQColor(QColor::fromRgb(index & 0x00ffffff));
+    }
     QString key = QString("clip_color_%1").arg(index);
     QColor color = uiConfiguration()->currentTheme().extra[key].value<QColor>();
     if (!color.isValid()) {
@@ -232,6 +236,9 @@ muse::Color ProjectSceneConfiguration::clipColor(trackedit::ClipColorIndex index
 
 muse::Color ProjectSceneConfiguration::clipSelectedColor(trackedit::ClipColorIndex index) const
 {
+    if ((index & 0xff000000) == 0x01000000) {
+        return muse::Color::fromQColor(QColor::fromRgb(index & 0x00ffffff).lighter(130));
+    }
     QString key = QString("clip_selected_color_%1").arg(index);
     QColor color = uiConfiguration()->currentTheme().extra[key].value<QColor>();
     if (!color.isValid()) {

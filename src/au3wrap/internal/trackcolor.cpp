@@ -32,7 +32,8 @@ void TrackColor::CopyTo(Track& track) const
 {
     auto& color = Get(&track);
     color.SetColorIndex(mColorIndex);
-    if (mColorIndex > 0) {
+    color.setExternalKey(mExternalKey);
+    if (mColorIndex > 0 && static_cast<size_t>(mColorIndex) <= CLIP_COLOR_COUNT) {
         lastColorIndex = static_cast<size_t>(mColorIndex - 1);
     }
 }
@@ -59,10 +60,21 @@ void TrackColor::Reparent(const std::shared_ptr<Track>& parent)
 void TrackColor::WriteXMLAttributes(XMLWriter& writer) const
 {
     writer.WriteAttr(ColorIndexAttr, mColorIndex);
+    // Keep the original attribute so earlier clients can reopen saved projects.
+    if (!mExternalKey.empty()) {
+        writer.WriteAttr("meta3duid", wxString::FromUTF8(mExternalKey.c_str()));
+    }
 }
 
 bool TrackColor::HandleXMLAttribute(const std::string_view& attr, const XMLAttributeValueView& valueView)
 {
+    if (attr == "meta3duid") {
+        const auto text = valueView.ToString();
+        if (text.size() == 32 && text.find_first_not_of("0123456789abcdef") == std::string::npos) {
+            mExternalKey = text;
+        }
+        return true;
+    }
     if (attr == ColorIndexAttr) {
         long nValue;
         if (valueView.TryGet(nValue)) {

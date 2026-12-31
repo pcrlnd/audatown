@@ -641,6 +641,42 @@ void TimelineContext::fitSelectionToWidth()
     shiftFrameTime(startTime - m_frameStartTime);
 }
 
+int TimelineContext::trackAreaHeight() const
+{
+    // TracksListView has a two-pixel header. The horizontal scrollbar
+    // overlays twelve pixels at the bottom only while it is needed.
+    const int reserved = 2 + (horizontalScrollbarSize() < 1.0 ? 12 : 0);
+    return std::max(0, int(std::floor(m_frameHeight)) - reserved);
+}
+
+bool TimelineContext::setVisibleTimeRange(double start, double span)
+{
+    if (!std::isfinite(start) || !std::isfinite(span) || start < 0.0 || span <= 0.0 || m_frameWidth <= 0.0) {
+        return false;
+    }
+    const auto project = trackEditProject();
+    if (!project) {
+        return false;
+    }
+    // Zoom is expressed in seconds, so mismatched window widths show
+    // exactly the same interval. Never dispatch a seek from a view change.
+    const double zoom = clampedZoom(m_frameWidth / span);
+    const double width = m_frameWidth / zoom;
+    start = std::min(start, std::max(0.0, project->totalTime().to_double() - 0.25 * width));
+    m_frameStartAnimation.stop();
+    if (!qFuzzyCompare(zoom, m_zoom)) {
+        m_zoom = zoom;
+        emit zoomChanged();
+    }
+    m_lastZoomEndTime = start + width;
+    setFrameStartTime(start);
+    setFrameEndTime(m_lastZoomEndTime);
+    emit verticalScrollChanged();
+    emit frameTimeChanged();
+    saveViewState();
+    return true;
+}
+
 void TimelineContext::fitProjectToWidth()
 {
     double totalTimeRange = trackEditProject()->totalTime();
