@@ -24,6 +24,8 @@
 #include "languages/languageserrors.h"
 
 #include <QStorageInfo>
+#include <QCoreApplication>
+#include "framework/global/settings.h"
 
 #include "log.h"
 #include "translation.h"
@@ -98,6 +100,30 @@ QStringList GeneralPreferencesModel::keyboardLayouts() const
 QString GeneralPreferencesModel::currentKeyboardLayout() const
 {
     return shortcutsConfiguration()->currentKeyboardLayout();
+}
+
+int GeneralPreferencesModel::audioControlActive() const
+{
+    const auto state = QCoreApplication::instance()->property("_acStatus");
+    return state.isValid() ? state.toInt() : -4;
+}
+
+int GeneralPreferencesModel::audioControlStartup() const
+{
+    if (audioControlActive() == -4) {
+        return 0;
+    }
+    const int mode = muse::settings()->value({"controlbridge", "AudioControl/Startup"}).toInt();
+    return mode >= 0 && mode <= 3 ? mode : 0;
+}
+
+void GeneralPreferencesModel::setAudioControlStartup(int index)
+{
+    if (audioControlActive() == -4 || index < 0 || index > 3 || index == audioControlStartup()) {
+        return;
+    }
+    muse::settings()->setLocalValue({"controlbridge", "AudioControl/Startup"}, muse::Val(index));
+    emit audioControlStartupChanged();
 }
 
 bool GeneralPreferencesModel::isOSCRemoteControl() const

@@ -55,6 +55,9 @@ class GeneralPreferencesModel : public QObject, public muse::async::Asyncable, p
     Q_PROPERTY(QStringList keyboardLayouts READ keyboardLayouts CONSTANT)
     Q_PROPERTY(QString currentKeyboardLayout READ currentKeyboardLayout WRITE setCurrentKeyboardLayout NOTIFY currentKeyboardLayoutChanged)
 
+    Q_PROPERTY(int audioControlActive READ audioControlActive CONSTANT)
+    Q_PROPERTY(int audioControlStartup READ audioControlStartup WRITE setAudioControlStartup NOTIFY audioControlStartupChanged)
+
     Q_PROPERTY(bool isOSCRemoteControl READ isOSCRemoteControl WRITE setIsOSCRemoteControl NOTIFY isOSCRemoteControlChanged)
     Q_PROPERTY(int oscPort READ oscPort WRITE setOscPort NOTIFY oscPortChanged)
 
@@ -79,6 +82,9 @@ public:
     QStringList keyboardLayouts() const;
     QString currentKeyboardLayout() const;
 
+    int audioControlActive() const;
+    int audioControlStartup() const;
+    void setAudioControlStartup(int index);
     bool isOSCRemoteControl() const;
     int oscPort() const;
     bool restartRequired() const;
@@ -96,6 +102,7 @@ signals:
     void languagesChanged(QVariantList languages);
     void currentLanguageCodeChanged(QString currentLanguageCode);
     void currentKeyboardLayoutChanged();
+    void audioControlStartupChanged();
     void isOSCRemoteControlChanged(bool isOSCRemoteControl);
     void oscPortChanged(int oscPort);
 
