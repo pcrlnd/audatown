@@ -201,6 +201,21 @@ qt_add_executable(${EXECUTABLE_NAME}
     winleaktracker.h
 )
 
+option(AU_BUILD_CONTROL_BRIDGE "Enable AudioControl ABI 0.1 (Windows x64)" OFF)
+if(AU_BUILD_CONTROL_BRIDGE)
+    if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET au3-audio-io)
+        message(FATAL_ERROR "AudioControl requires Windows 64-bit and au3-audio-io")
+    endif()
+    set(ac_dir "${PROJECT_SOURCE_DIR}/src/controlbridge")
+    target_sources(audatown PRIVATE "${ac_dir}/controlbridge.cpp")
+    set_source_files_properties("${ac_dir}/controlbridge.cpp" PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+    target_link_libraries(audatown PRIVATE Crypt32 Bcrypt)
+    foreach(ac_target IN ITEMS audatown au3-audio-io)
+        target_compile_definitions(${ac_target} PRIVATE AU_BUILD_CONTROL_BRIDGE=1)
+        target_include_directories(${ac_target} PRIVATE "${ac_dir}")
+    endforeach()
+endif()
+
 ###########################################
 # Includes
 ###########################################

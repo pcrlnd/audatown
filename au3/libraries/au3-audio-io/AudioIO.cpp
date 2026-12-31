@@ -59,6 +59,10 @@ time warp info and AudioIOListener and whether the playback is looped.
 
 *//*******************************************************************/
 #include "AudioIO.h"
+#ifdef AU_BUILD_CONTROL_BRIDGE
+#include "ac_engine_clock.h"
+#include <windows.h>
+#endif
 
 #include "AudioIOExt.h"
 #include "AudioIOListener.h"
@@ -1190,6 +1194,9 @@ int AudioIO::StartTransport(const TransportSequences& sequences,
 
     // Now that we are done with AllocateBuffers() and SetSequenceTime():
     mPlaybackSchedule.mTimeQueue.Prime(mPlaybackSchedule.GetSequenceTime());
+#ifdef AU_BUILD_CONTROL_BRIDGE
+    au::control::engine::prime(mNumPlaybackChannels > 0 && !mNumCaptureChannels);
+#endif
     // else recording only without overdub
 
     // We signal the audio thread to call SequenceBufferExchange, to prime the RingBuffers
@@ -3441,12 +3448,26 @@ int AudioIoCallback::AudioCallback(
 
     // To add sequence output to output (to play sound on speaker)
     // possible exit, if we were seeking.
+#ifdef AU_BUILD_CONTROL_BRIDGE
+    LARGE_INTEGER acQpc{};
+    const bool acTap = au::control::engine::active() && mStreamToken > 0 && !numCaptureChannels;
+    if (acTap) {
+        QueryPerformanceCounter(&acQpc);
+    }
+#endif
     if (FillOutputBuffers(
             outputBuffer,
             framesPerBuffer,
             outputMeterFloats)) {
         return mCallbackReturn;
     }
+
+#ifdef AU_BUILD_CONTROL_BRIDGE
+    if (acTap) {
+        au::control::engine::output(acQpc.QuadPart, mMaxFramesOutput, mRate, mHardwarePlaybackLatencyMs,
+                                    (statusFlags & paOutputUnderflow) != 0 || mMaxFramesOutput < framesPerBuffer);
+    }
+#endif
 
     // To capture input into sequence (sound from microphone)
     const unsigned long drainedCaptureFrames = DrainInputBuffers(
@@ -3542,6 +3563,9 @@ int AudioIoCallback::CallbackDoSeek()
     }
 
     mPlaybackSchedule.mTimeQueue.Prime(time);
+#ifdef AU_BUILD_CONTROL_BRIDGE
+    au::control::engine::prime(mNumPlaybackChannels > 0 && !mNumCaptureChannels);
+#endif
 
     // Reload the ring buffers
     ProcessOnceAndWait();

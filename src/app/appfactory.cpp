@@ -2,6 +2,9 @@
  * Audacity: A Digital Audio Editor
  */
 #include "appfactory.h"
+#ifdef AU_BUILD_CONTROL_BRIDGE
+#include "controlbridge.h"
+#endif
 
 #include "guiapp.h"
 #include "pluginregistrationapp.h"
@@ -114,6 +117,9 @@ std::shared_ptr<muse::IApplication> AppFactory::newGuiApp(const std::shared_ptr<
     //! NOTE `diagnostics` must be first, because it installs the crash handler.
     //! For other modules, the order is (and should be) unimportant.
     app->addModule(new muse::diagnostics::DiagnosticsModule());
+#ifdef AU_BUILD_CONTROL_BRIDGE
+    app->addModule(new au::control::ControlBridgeModule());
+#endif
 
     app->addModule(new muse::audioplugins::AudioPluginsModule());
     app->addModule(new muse::actions::ActionsModule());

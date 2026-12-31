@@ -9,6 +9,9 @@
  **********************************************************************/
 
 #include "PlaybackSchedule.h"
+#ifdef AU_BUILD_CONTROL_BRIDGE
+#include "ac_engine_clock.h"
+#endif
 
 #include "au3-audio-devices/AudioIOBase.h"
 #include "au3-mixer/Envelope.h"
@@ -361,6 +364,11 @@ void PlaybackSchedule::TimeQueue::Producer(
     while (frames >= space)
     {
         const auto times = policy.AdvancedTrackTime(schedule, time, space);
+#ifdef AU_BUILD_CONTROL_BRIDGE
+        if (au::control::engine::active()) {
+            au::control::engine::grain(time, times.first, space, policy.Looping(schedule), schedule.mT0, schedule.mT1);
+        }
+#endif
         time = times.second;
         if (!std::isfinite(time)) {
             time = times.first;
@@ -373,6 +381,11 @@ void PlaybackSchedule::TimeQueue::Producer(
     // Last odd lot
     if (frames > 0) {
         const auto times = policy.AdvancedTrackTime(schedule, time, frames);
+#ifdef AU_BUILD_CONTROL_BRIDGE
+        if (au::control::engine::active()) {
+            au::control::engine::grain(time, times.first, frames, policy.Looping(schedule), schedule.mT0, schedule.mT1);
+        }
+#endif
         time = times.second;
         if (!std::isfinite(time)) {
             time = times.first;
@@ -382,6 +395,9 @@ void PlaybackSchedule::TimeQueue::Producer(
     }
     // Produce constant times if there is also some silence in the slice
     frames = slice.frames - slice.toProduce;
+#ifdef AU_BUILD_CONTROL_BRIDGE
+    au::control::engine::padding(frames);
+#endif
     while (frames > 0 && frames >= space)
     {
         advanceTail(time);
