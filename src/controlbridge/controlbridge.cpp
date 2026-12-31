@@ -264,6 +264,7 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
     uint64_t eventSeq = 0;
     std::deque<Obj> events;
 #include "control_methods.inc"
+#include "control_split.inc"
 
   public:
     explicit Context(const muse::modularity::ContextPtr& c) : IContextSetup(c) {}
@@ -390,6 +391,12 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
             !history)
             return false;
         sid = randomId();
+        // Invalidate a preview and its targeted undo on every native history change.
+        // Our own operation installs the undo handle only after the history push.
+        history->historyChanged().onReceive(this, [this](auto) {
+            pendingSplit.reset();
+            appliedSplit.reset();
+        });
         controlView.open();
         bus = std::make_unique<Bus>(sid);
         AcHost01 h{sizeof(AcHost01),
@@ -507,6 +514,8 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
                 controlJob.reset();
                 controlLevels.clear();
                 controlKeys.clear();
+                pendingSplit.reset();
+                appliedSplit.reset();
                 operations.clear();
                 keys.clear();
                 events.clear();

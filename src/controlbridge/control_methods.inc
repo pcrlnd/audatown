@@ -338,7 +338,8 @@ Obj controlRequest(const Project &p, const QString &m, const Obj &a, bool legacy
     if (m == "control.capabilities" && !legacy) {
         if (!fields(a, scope))
             return bad();
-        Arr methods{"snapshot", "viewport", "bind", "color", "mix", "import", "render", "job", "cancel", "save"};
+        Arr methods{"snapshot", "viewport", "bind", "color", "mix", "import", "render", "job", "cancel", "save",
+                    "previewSplit", "applySplit", "undoSplit"};
         Arr allowed{"snapshot"};
         if (access >= 1)
             allowed.append("viewport");
@@ -395,6 +396,13 @@ Obj controlRequest(const Project &p, const QString &m, const Obj &a, bool legacy
     if (controlKeys.size() >= 65536)
         return fail("CAPACITY", "Cierra y vuelve a abrir el proyecto para iniciar otra sesión.");
     controlKeys.emplace(key, QByteArray{});
+    if (!legacy && (m == "control.previewSplit" || m == "control.applySplit" || m == "control.undoSplit")) {
+        if (state() != AC_STOPPED || history->interactionOngoing())
+            return fail("STATE_MISMATCH", "Stop playback and finish editing first.");
+        if (m == "control.previewSplit")
+            return planSplit(p, *doc, a);
+        return commitSplit(p, *doc, a, m == "control.undoSplit");
+    }
     if (m == "control.import" || m == "control.render") {
         if (!legacy && !fields(a, guard, {"layout", "frames", "rate", "caf", "folder"}))
             return bad();

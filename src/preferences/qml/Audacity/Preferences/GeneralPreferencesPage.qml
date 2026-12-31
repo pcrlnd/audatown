@@ -124,12 +124,12 @@ PreferencesPage {
                         "El editor se abrirá sin el puente de control.",
                         "Las aplicaciones locales podrán consultar pistas, clips y reloj.",
                         "Permite consultar el proyecto, reproducir, seleccionar y crear bucles.",
-                        "Permite vincular pistas, cambiar color y M/S, importar y renderizar CAF, guardar proyectos y renombrar clips con confirmación."
+                        "Permite vínculos, color, M/S, divisiones, transferencias CAF, guardar proyectos y renombrar clips con confirmación."
                     ] : [
                         "The editor will start without the control bridge.",
                         "Local clients can read tracks, clips and the project clock.",
                         "Allows project queries, playback, selections and loops.",
-                        "Allows track links, color, mute, solo, CAF imports and renders, project saves and confirmed clip renames."
+                        "Allows track links, colors, mute, solo, splits, CAF transfers, project saves and confirmed clip renames."
                     ]
                     return notes[preferencesModel.audioControlStartup] +
                            (es ? " Se aplica al reiniciar Audatown para todos los clientes locales."
