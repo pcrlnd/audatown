@@ -4,6 +4,13 @@
 #pragma once
 
 namespace au::projectscene {
+struct VisibleTimeRange {
+    double start = 0.0;
+    double span = 0.0;
+    bool pinned = false;
+    bool follow = false;
+};
+
 class ITimelineViewController
 {
 public:
@@ -21,5 +28,8 @@ public:
     virtual void fitProjectToWidth() = 0;
 
     virtual void centerViewOnPlayhead(bool onlyIfPlayheadNotVisible) = 0;
+    virtual int trackAreaHeight() const = 0;
+    virtual VisibleTimeRange visibleTimeRange() const = 0;
+    virtual bool setVisibleTimeRange(double start, double span) = 0;
 };
 }

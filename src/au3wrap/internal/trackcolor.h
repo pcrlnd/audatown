@@ -1,4 +1,5 @@
 #pragma once
+#include <string>
 
 #include "au3-track/Track.h"
 #include "trackedit/trackedittypes.h"
@@ -22,8 +23,12 @@ public:
     void SetColorIndex(trackedit::ClipColorIndex colorIndex);
 
     void assignColor();
+    // A project attachment independent of transient track numbers and display names.
+    const std::string& externalKey() const { return mExternalKey; }
+    void setExternalKey(const std::string& key) { mExternalKey = key; }
 
 private:
+    std::string mExternalKey;
     std::weak_ptr<Track> mTrack;
     trackedit::ClipColorIndex mColorIndex = 0;
 };

@@ -164,8 +164,10 @@ int DBConnection::Open(const FilePath fileName)
 
 int DBConnection::OpenStepByStep(const FilePath fileName)
 {
-    const wxScopedCharBuffer nameBuf = fileName.ToUTF8();
-    const char* name = nameBuf.data();
+    // Own the UTF-8 bytes across both opens. Logging may ask the same
+    // wxString for a different conversion between the two SQLite calls.
+    const auto nameBuf = fileName.utf8_string();
+    const char* name = nameBuf.c_str();
 
     bool success = false;
     int rc = sqlite3_open(name, &mDB);

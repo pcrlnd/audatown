@@ -3,6 +3,11 @@
  */
 
 #include <QApplication>
+#ifdef AU_BUILD_CONTROL_BRIDGE
+#include "controlbridge.h"
+#include <QSettings>
+#include <QDir>
+#endif
 #include <QStyleHints>
 #include <QTextCodec>
 
@@ -109,6 +114,15 @@ int main(int argc, char** argv)
 #endif
     QGuiApplication::styleHints()->setMousePressAndHoldInterval(250);
 
+#ifdef AU_BUILD_CONTROL_BRIDGE
+    // Both direct and client-launched sessions use the same isolated profile.
+    const auto acProfile = au::control::ControlBridgeModule::startupProfile();
+    if (!acProfile.isEmpty() && QDir::isAbsolutePath(acProfile)) {
+        appName = "Audatown4AudioControl";
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, acProfile);
+        QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, acProfile);
+    }
+#endif
     QCoreApplication::setApplicationName(appName);
     QCoreApplication::setOrganizationName("Audatown");
     QCoreApplication::setOrganizationDomain("audatown.org");
@@ -163,6 +177,11 @@ int main(int argc, char** argv)
     au::app::CommandLineParser commandLineParser;
     commandLineParser.init();
     commandLineParser.parse(argcFinal, argvFinal);
+#ifdef AU_BUILD_CONTROL_BRIDGE
+    if (!acProfile.isEmpty() && QDir::isAbsolutePath(acProfile)) {
+        commandLineParser.options()->global.userDataDir = muse::io::path_t(acProfile);
+    }
+#endif
 
     if (commandLineParser.options()->app.version) {
         commandLineParser.printVersion();

@@ -135,6 +135,8 @@ public:
     void zoomDefault();
     void fitSelectionToWidth();
     void fitProjectToWidth();
+    int trackAreaHeight() const;
+    bool setVisibleTimeRange(double start, double span);
     void zoomToggle();
     void centerViewOnPlayhead(bool onlyIfPlayheadNotVisible);
 

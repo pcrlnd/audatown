@@ -32,6 +32,9 @@ public:
     void fitProjectToWidth() override;
 
     void centerViewOnPlayhead(bool onlyIfPlayheadNotVisible) override;
+    int trackAreaHeight() const override;
+    VisibleTimeRange visibleTimeRange() const override;
+    bool setVisibleTimeRange(double start, double span) override;
 
 private:
     TimelineContext* m_context = nullptr;
