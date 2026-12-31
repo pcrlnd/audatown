@@ -39,6 +39,12 @@
 #include <deque>
 #include <map>
 #include <optional>
+#include "playback/iplayback.h"
+#include "playback/iaudiooutput.h"
+#include "control_audio.h"
+#include "control_view.h"
+#include "project/iaudacityproject.h"
+#include "projectscene/iprojectviewstate.h"
 
 namespace au::control {
 namespace {
@@ -257,6 +263,7 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
     uint64_t active = 0;
     uint64_t eventSeq = 0;
     std::deque<Obj> events;
+#include "control_methods.inc"
 
   public:
     explicit Context(const muse::modularity::ContextPtr& c) : IContextSetup(c) {}
@@ -271,7 +278,7 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
         const QStringList levels{"off", "read", "transport", "edit"};
         int selected = 0;
         if (!sidecar.isEmpty()) {
-            const auto key = muse::Settings::Key("controlbridge", "AudioControl/Startup");
+            const auto key = muse::Settings::Key("controlbridge", "AudioControl/ExtendedStartup");
             const int initial = int(levels.indexOf(config.value("defaultAccess").toString()));
             // A packaged default cannot enable editing. Only the local user may opt into it.
             muse::settings()->setDefaultValue(key, muse::Val(initial >= 1 && initial <= 2 ? initial : 0));
@@ -366,6 +373,9 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
         const auto module = "controlbridge";
         const auto gi = muse::modularity::globalIoc();
         global = ioc()->resolve<context::IGlobalContext>(module);
+        controlScene = ioc()->resolve<projectscene::IProjectSceneActionsController>(module);
+        controlMix = ioc()->resolve<playback::ITrackPlaybackControl>(module);
+        controlPlayback = ioc()->resolve<playback::IPlayback>(module);
         player = ioc()->resolve<playback::IPlaybackController>(module);
         recorder = ioc()->resolve<record::IRecordController>(module);
         selection = ioc()->resolve<trackedit::ISelectionController>(module);
@@ -380,6 +390,7 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
             !history)
             return false;
         sid = randomId();
+        controlView.open();
         bus = std::make_unique<Bus>(sid);
         AcHost01 h{sizeof(AcHost01),
                    AC_ABI_MAJOR,
@@ -411,6 +422,9 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
             return;
         closing = true;
         timer.stop();
+        controlView.publish(0, 0, {});
+        legacyView.publish(0, 0, {});
+        controlJob.reset();
         direct.reset();
         if (prompt) {
             prompt->disconnect(this);
@@ -490,6 +504,9 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
                     prompt->close();
                     prompt = nullptr;
                 }
+                controlJob.reset();
+                controlLevels.clear();
+                controlKeys.clear();
                 operations.clear();
                 keys.clear();
                 events.clear();
@@ -600,7 +617,7 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
                           "selection.set", "track.select", "loop.set", "loop.clear"})
             add(name, 1);
         add("clip.rename", 2);
-        const Obj services{{"core", 1}, {"clock", 1}};
+        const Obj services{{"core", 1}, {"clock", 1}, {"control", 1}};
         return ok({{"version", 1}, {"abi", "0.1"}, {"features", number(hostFeatures)},
                    {"editorVersion", QCoreApplication::applicationVersion()},
                    {"sessionId", number(sid)}, {"projectId", opt(pid)}, {"services", services},
@@ -891,6 +908,9 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
         if (access < 1 || (m == "clip.rename" && access < 2))
             return fail("FORBIDDEN", "La sesión no ha concedido este permiso.");
         const auto key = a["requestKey"].toString();
+        if (controlKeys.count(key) || usedViewKey(key)) {
+            return fail("KEY_REUSED", "La clave de solicitud ya se utilizó.");
+        }
         const auto fingerprint = digest(m.toUtf8() + '|' + compact(a));
         auto repeat = keys.find(key);
         if (repeat != keys.end()) {
@@ -1071,6 +1091,13 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
         if (a["projectId"].toString() != number(pid))
             return fail("STALE_PROJECT", "El proyecto ya no coincide.");
         const QStringList basic{"sessionId", "projectId"};
+        if (m.startsWith("control.")) {
+            return controlRequest(p, m, a, false);
+        }
+        // Keep version 1 wire names readable by existing local clients.
+        if (m.startsWith("meta.")) {
+            return controlRequest(p, "control." + m.mid(5), a, true);
+        }
         if (m == "operation.get") {
             if (!fields(a, {"sessionId", "projectId", "operationId"}))
                 return bad();
@@ -1119,6 +1146,7 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
                     return ok(commandInfo(info, true));
             return fail("NOT_FOUND", "El comando no está registrado.");
         }
+        if (controlJob && controlJob->running()) return busy();
         return mutate(p, m, a);
     }
     void service() {
@@ -1129,6 +1157,8 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
         try {
             auto p = global->currentTrackeditProject();
             sync(p);
+            controlPublishView();
+            controlStep(p);
             if (active) {
                 auto i = operations.find(active);
                 if (i != operations.end())

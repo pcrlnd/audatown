@@ -71,8 +71,8 @@ PreferencesPage {
             readonly property bool es: language.startsWith("es") ||
                                        ((language === "" || language.startsWith("system")) && Qt.locale().name.startsWith("es"))
             readonly property int activeMode: preferencesModel.audioControlActive
-            readonly property var labels: es ? ["Desactivado", "Solo lectura", "Transporte", "Edición"]
-                                             : ["Off", "Read only", "Transport", "Editing"]
+            readonly property var labels: es ? ["Desactivado", "Solo lectura", "Transporte", "Edición y archivos"]
+                                             : ["Off", "Read only", "Transport", "Editing and files"]
             title: es ? "AudioControl · IA y comandos" : "AudioControl · AI and commands"
             navigation.section: root.navigationSection
             navigation.order: root.navigationOrderStart + 2
@@ -124,12 +124,12 @@ PreferencesPage {
                         "El editor se abrirá sin el puente de control.",
                         "Las aplicaciones locales podrán consultar pistas, clips y reloj.",
                         "Permite consultar el proyecto, reproducir, seleccionar y crear bucles.",
-                        "Añade cambios de nombre de clips con confirmación en Audatown."
+                        "Permite vincular pistas, cambiar color y M/S, importar y renderizar CAF, guardar proyectos y renombrar clips con confirmación."
                     ] : [
                         "The editor will start without the control bridge.",
                         "Local clients can read tracks, clips and the project clock.",
                         "Allows project queries, playback, selections and loops.",
-                        "Also allows clip renaming after confirmation in Audatown."
+                        "Allows track links, color, mute, solo, CAF imports and renders, project saves and confirmed clip renames."
                     ]
                     return notes[preferencesModel.audioControlStartup] +
                            (es ? " Se aplica al reiniciar Audatown para todos los clientes locales."
