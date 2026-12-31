@@ -37,10 +37,10 @@ Obj planSplit(const Project &p, au3::Au3Project &doc, const Obj &a) {
     plan.before = wave->NIntervals();
     plan.index = history->currentStateIndex();
     const auto clips = au3::DomAccessor::waveClipsAsList(wave);
-    int64_t previous = -1;
+    int64_t priorFrame = -1;
     for (const auto &value : frames) {
         const auto frame = timeField(value);
-        if (!frame || *frame <= previous || *frame <= plan.first || *frame >= plan.last)
+        if (!frame || *frame <= priorFrame || *frame <= plan.first || *frame >= plan.last)
             return fail("RANGE", "Use increasing frame positions strictly inside clips.");
         size_t matches = 0;
         for (const auto &clip : clips) {
@@ -53,7 +53,7 @@ Obj planSplit(const Project &p, au3::Au3Project &doc, const Obj &a) {
         }
         if (matches != 1)
             return fail("RANGE", "A split cannot land on a boundary, gap or overlap.");
-        previous = *frame;
+        priorFrame = *frame;
         plan.points.emplace_back(double(*frame) / plan.rate);
     }
     plan.token = services::unique();

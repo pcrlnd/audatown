@@ -114,12 +114,12 @@ int GeneralPreferencesModel::audioControlStartup() const
         return 0;
     }
     const int mode = muse::settings()->value({"controlbridge", "AudioControl/ExtendedStartup"}).toInt();
-    return mode >= 0 && mode <= 3 ? mode : 0;
+    return mode >= 0 && mode <= 4 ? mode : 0;
 }
 
 void GeneralPreferencesModel::setAudioControlStartup(int index)
 {
-    if (audioControlActive() == -4 || index < 0 || index > 3 || index == audioControlStartup()) {
+    if (audioControlActive() == -4 || index < 0 || index > 4 || index == audioControlStartup()) {
         return;
     }
     muse::settings()->setLocalValue({"controlbridge", "AudioControl/ExtendedStartup"}, muse::Val(index));

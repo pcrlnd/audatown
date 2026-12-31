@@ -71,8 +71,8 @@ PreferencesPage {
             readonly property bool es: language.startsWith("es") ||
                                        ((language === "" || language.startsWith("system")) && Qt.locale().name.startsWith("es"))
             readonly property int activeMode: preferencesModel.audioControlActive
-            readonly property var labels: es ? ["Desactivado", "Solo lectura", "Transporte", "Edición y archivos"]
-                                             : ["Off", "Read only", "Transport", "Editing and files"]
+            readonly property var labels: es ? ["Desactivado", "Solo lectura", "Transporte", "Edición y archivos", "Edición y PCM"]
+                                             : ["Off", "Read only", "Transport", "Editing and files", "Editing and PCM"]
             title: es ? "AudioControl · IA y comandos" : "AudioControl · AI and commands"
             navigation.section: root.navigationSection
             navigation.order: root.navigationOrderStart + 2
@@ -124,12 +124,14 @@ PreferencesPage {
                         "El editor se abrirá sin el puente de control.",
                         "Las aplicaciones locales podrán consultar pistas, clips y reloj.",
                         "Permite consultar el proyecto, reproducir, seleccionar y crear bucles.",
-                        "Permite vínculos, color, M/S, divisiones, transferencias CAF, guardar proyectos y renombrar clips con confirmación."
+                        "Permite vínculos, color, M/S, divisiones, transferencias CAF, guardar proyectos y renombrar clips con confirmación.",
+                        "Incluye edición y archivos. También permite a los clientes leer audio y aplicar cambios por lotes sin diálogo de confirmación."
                     ] : [
                         "The editor will start without the control bridge.",
                         "Local clients can read tracks, clips and the project clock.",
                         "Allows project queries, playback, selections and loops.",
-                        "Allows track links, colors, mute, solo, splits, CAF transfers, project saves and confirmed clip renames."
+                        "Allows track links, colors, mute, solo, splits, CAF transfers, project saves and confirmed clip renames.",
+                        "Includes editing and files. Also allows clients to read audio and apply batch edits without a confirmation dialog."
                     ]
                     return notes[preferencesModel.audioControlStartup] +
                            (es ? " Se aplica al reiniciar Audatown para todos los clientes locales."

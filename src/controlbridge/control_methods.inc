@@ -123,7 +123,7 @@ Obj controlSnapshot(const Project &p, bool detail, bool legacy) {
                 });
         }
         const auto &level = controlLevels[t.id];
-        const bool fresh = level.tick && state() == AC_PLAYING && now - level.tick < perSecond / 4;
+        const bool fresh = level.tick && state() == AC_PLAYING && now - level.tick < int64_t(perSecond / 4);
         const auto rate = static_cast<int>(std::llround(wave->GetRate()));
         Obj track{{"id", trackName(t.id)},
                   {"key", services::uid(wave)},
@@ -138,6 +138,9 @@ Obj controlSnapshot(const Project &p, bool detail, bool legacy) {
                   {"start", stamp(services::frameAt(wave->GetStartTime(), rate))},
                   {"end", stamp(services::frameAt(wave->GetEndTime(), rate))}};
         if (detail) {
+            track.insert("volume", wave->GetVolume());
+            track.insert("pan", wave->GetPan());
+            track.insert("channels", int(wave->NChannels()));
             if (view)
                 track.insert("height", view->trackHeight(t.id).val);
             Arr clips;

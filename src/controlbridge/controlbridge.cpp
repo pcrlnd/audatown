@@ -42,6 +42,8 @@
 #include "playback/iplayback.h"
 #include "playback/iaudiooutput.h"
 #include "control_audio.h"
+#include "au3-realtime-effects/RealtimeEffectList.h"
+#include "control_buffers.h"
 #include "control_view.h"
 #include "project/iaudacityproject.h"
 #include "projectscene/iprojectviewstate.h"
@@ -265,6 +267,8 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
     std::deque<Obj> events;
 #include "control_methods.inc"
 #include "control_split.inc"
+#include "control_timeline.inc"
+#include "control_edits.inc"
 
   public:
     explicit Context(const muse::modularity::ContextPtr& c) : IContextSetup(c) {}
@@ -276,7 +280,7 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
         const auto sidecar = startup::manifest();
         const bool external = !qEnvironmentVariableIsEmpty("AUDIOCONTROL_CHANNEL");
         const auto config = QJsonDocument::fromJson(startup::readSmall(sidecar)).object();
-        const QStringList levels{"off", "read", "transport", "edit"};
+        const QStringList levels{"off", "read", "transport", "edit", "audio"};
         int selected = 0;
         if (!sidecar.isEmpty()) {
             const auto key = muse::Settings::Key("controlbridge", "AudioControl/ExtendedStartup");
@@ -336,6 +340,8 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
             access = 1;
         else if (permissions == "edit")
             access = 2;
+        else if (permissions == "audio")
+            access = 3;
         else if (!permissions.isEmpty() && permissions != "read")
             return false;
         if (sha.size() != 64)
@@ -396,6 +402,7 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
         history->historyChanged().onReceive(this, [this](auto) {
             pendingSplit.reset();
             appliedSplit.reset();
+            invalidateAudio();
         });
         controlView.open();
         bus = std::make_unique<Bus>(sid);
@@ -429,6 +436,7 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
             return;
         closing = true;
         timer.stop();
+        invalidateAudio();
         controlView.publish(0, 0, {});
         legacyView.publish(0, 0, {});
         controlJob.reset();
@@ -514,11 +522,13 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
                 controlJob.reset();
                 controlLevels.clear();
                 controlKeys.clear();
+                invalidateAudio();
                 pendingSplit.reset();
                 appliedSplit.reset();
                 operations.clear();
                 keys.clear();
                 events.clear();
+                clearTimeline();
                 active = 0;
                 // Each launch grants a single profile to the initial project.
                 // A different project requires a new trusted launch.
@@ -626,7 +636,7 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
                           "selection.set", "track.select", "loop.set", "loop.clear"})
             add(name, 1);
         add("clip.rename", 2);
-        const Obj services{{"core", 1}, {"clock", 1}, {"control", 1}};
+        const Obj services{{"core", 1}, {"clock", 1}, {"control", 1}, {"audio", 1}, {"timeline", 1}};
         return ok({{"version", 1}, {"abi", "0.1"}, {"features", number(hostFeatures)},
                    {"editorVersion", QCoreApplication::applicationVersion()},
                    {"sessionId", number(sid)}, {"projectId", opt(pid)}, {"services", services},
@@ -1100,6 +1110,10 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
         if (a["projectId"].toString() != number(pid))
             return fail("STALE_PROJECT", "El proyecto ya no coincide.");
         const QStringList basic{"sessionId", "projectId"};
+        if (m == "timeline.events")
+            return timelineEvents(p, a);
+        if (m.startsWith("audio."))
+            return audioRequest(p, m, a);
         if (m.startsWith("control.")) {
             return controlRequest(p, m, a, false);
         }
@@ -1168,6 +1182,8 @@ class Context final : public QObject, public muse::modularity::IContextSetup, pu
             sync(p);
             controlPublishView();
             controlStep(p);
+            if (access >= 3 && ticks() >= nextPcmCleanup)
+                expireAudio(ticks());
             if (active) {
                 auto i = operations.find(active);
                 if (i != operations.end())
